@@ -1,0 +1,6 @@
+{
+  "name": "Ahxan Drive",
+  "description": "3D Indian open-world driving simulator with model-specific cockpits, garage customization, missions, and online room-code multiplayer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,126 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated player profile, progression stats, virtual coin wallet, and owned vehicles.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the player." },
+        "displayName": { "type": "string", "description": "Player username shown in profile and multiplayer." },
+        "avatarIndex": { "type": "integer", "description": "Selected avatar emblem index (0..7)." },
+        "level": { "type": "integer", "description": "Player level derived from XP." },
+        "xp": { "type": "integer", "description": "Cumulative experience points." },
+        "coins": { "type": "integer", "description": "Virtual in-game coins balance (no real-money value)." },
+        "distanceKm": { "type": "number", "description": "Total distance driven in kilometers." },
+        "missionsCompleted": { "type": "integer", "description": "Total missions completed." },
+        "selectedVehicleId": { "type": "string", "description": "Currently selected vehicle identifier." },
+        "ownedVehicleIds": { "type": "array", "description": "Bounded list of owned vehicle IDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "displayName", "avatarIndex", "level", "xp", "coins", "distanceKm", "missionsCompleted", "selectedVehicleId", "ownedVehicleIds", "createdAt", "updatedAt"]
+    },
+    "VehicleCustomization": {
+      "title": "VehicleCustomization",
+      "description": "Saved visual customization and performance upgrades for an owned vehicle.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "vehicleId": { "type": "string" },
+        "paintHex": { "type": "string" },
+        "finish": { "type": "string", "enum": ["GLOSS", "METALLIC", "MATTE"] },
+        "rimStyle": { "type": "integer" },
+        "interiorTrim": { "type": "integer" },
+        "plateText": { "type": "string" },
+        "engineLv": { "type": "integer" },
+        "brakeLv": { "type": "integer" },
+        "handlingLv": { "type": "integer" },
+        "suspensionLv": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "vehicleId", "paintHex", "finish", "rimStyle", "interiorTrim", "plateText", "engineLv", "brakeLv", "handlingLv", "suspensionLv", "createdAt", "updatedAt"]
+    },
+    "MissionRecord": {
+      "title": "MissionRecord",
+      "description": "Completion status and duplicate-claim guard for a mission.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "missionId": { "type": "string" },
+        "stars": { "type": "integer" },
+        "bestTimeSec": { "type": "number" },
+        "rewardClaimed": { "type": "boolean" },
+        "rewardAmount": { "type": "integer" },
+        "completionsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "missionId", "stars", "bestTimeSec", "rewardClaimed", "rewardAmount", "completionsCount", "createdAt", "updatedAt"]
+    },
+    "MultiplayerRoom": {
+      "title": "MultiplayerRoom",
+      "description": "Real-time online multiplayer room identified by a unique 6-character code.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string" },
+        "hostUid": { "type": "string" },
+        "hostName": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE"] },
+        "status": { "type": "string", "enum": ["WAITING", "RACING", "CLOSED"] },
+        "weather": { "type": "string", "enum": ["SUNNY", "RAINY", "NIGHT", "FOGGY"] },
+        "maxPlayers": { "type": "integer" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomCode", "hostUid", "hostName", "visibility", "status", "weather", "maxPlayers", "memberUids", "createdAt", "updatedAt"]
+    },
+    "RoomPlayerState": {
+      "title": "RoomPlayerState",
+      "description": "Synchronized vehicle telemetry and identity for a player inside a multiplayer room.",
+      "type": "object",
+      "properties": {
+        "playerId": { "type": "string" },
+        "roomCode": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "displayName": { "type": "string" },
+        "vehicleId": { "type": "string" },
+        "paintHex": { "type": "string" },
+        "plateText": { "type": "string" },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number" },
+        "heading": { "type": "number" },
+        "speed": { "type": "number" },
+        "steer": { "type": "number" },
+        "lightsOn": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["playerId", "roomCode", "memberUids", "displayName", "vehicleId", "paintHex", "plateText", "x", "y", "z", "heading", "speed", "steer", "lightsOn", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user player profile, wallet, stats, and owned vehicle list."
+    },
+    "/users/{userId}/vehicles/{vehicleId}": {
+      "schema": { "$ref": "#/entities/VehicleCustomization" },
+      "description": "Per-user vehicle customization and upgrades."
+    },
+    "/users/{userId}/missionRecords/{missionId}": {
+      "schema": { "$ref": "#/entities/MissionRecord" },
+      "description": "Per-user mission completion and reward claim records."
+    },
+    "/rooms/{roomCode}": {
+      "schema": { "$ref": "#/entities/MultiplayerRoom" },
+      "description": "Online multiplayer room lobby metadata."
+    },
+    "/rooms/{roomCode}/players/{playerId}": {
+      "schema": { "$ref": "#/entities/RoomPlayerState" },
+      "description": "Real-time vehicle position and state for players in a room."
+    }
+  }
+}
