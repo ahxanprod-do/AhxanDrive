@@ -13,6 +13,17 @@ data class BoxObstacle(
 data class TreeProp(val x: Float, val z: Float, val scale: Float)
 data class LampProp(val x: Float, val z: Float, val yawDeg: Float)
 data class ParkingBay(val x: Float, val z: Float, val w: Float, val d: Float, val headingDeg: Float)
+data class Pedestrian(
+    var x: Float,
+    var z: Float,
+    val axisX: Boolean,
+    var dir: Float,
+    val minC: Float,
+    val maxC: Float,
+    val speed: Float,
+    val shirtHex: Int,
+    val phaseOffset: Float
+)
 
 data class AiTrafficCar(
     var x: Float,
@@ -172,5 +183,16 @@ object WorldData {
         AiTrafficCar(80f, 4.2f, 270f, 8.5f, 9.2f, 0xFFF59E0B.toInt(), 2, true, -1f, -118f, 118f),
         AiTrafficCar(-50f, 60.8f, 90f, 10.0f, 10.8f, 0xFFECEFF4.toInt(), 1, true, 1f, -118f, 118f),
         AiTrafficCar(40f, -69.2f, 270f, 9.4f, 10.2f, 0xFFD93025.toInt(), 0, true, -1f, -118f, 118f)
+    )
+
+    fun createInitialPedestrians(): List<Pedestrian> = listOf(
+        Pedestrian(10.8f, 46f, false, -1f, -20f, 95f, 1.35f, 0xFF2563EB.toInt(), 0.2f),
+        Pedestrian(11.1f, 12f, false, 1f, -20f, 95f, 1.25f, 0xFFEA580C.toInt(), 1.6f),
+        Pedestrian(-10.8f, 32f, false, 1f, -20f, 95f, 1.40f, 0xFF16A34A.toInt(), 2.9f),
+        Pedestrian(-11.0f, -45f, false, -1f, -100f, -32f, 1.30f, 0xFFDC2626.toInt(), 0.8f),
+        Pedestrian(10.8f, -58f, false, 1f, -100f, -32f, 1.20f, 0xFF9333EA.toInt(), 3.7f),
+        Pedestrian(24f, 10.9f, true, 1f, 14f, 52f, 1.32f, 0xFFF59E0B.toInt(), 1.1f),
+        Pedestrian(-28f, -10.9f, true, -1f, -52f, -14f, 1.28f, 0xFF0891B2.toInt(), 4.2f),
+        Pedestrian(54.2f, 28f, false, -1f, 14f, 56f, 1.22f, 0xFFE11D48.toInt(), 2.1f)
     )
 }
