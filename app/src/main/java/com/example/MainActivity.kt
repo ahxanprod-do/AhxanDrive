@@ -68,6 +68,7 @@ import com.example.ui.theme.GoldAmber
 import com.example.ui.theme.PlatinumText
 import com.example.ui.viewmodel.GameViewModel
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -90,8 +91,10 @@ private fun AhxanAppRoot(onExitApp: () -> Unit) {
     val renderer = remember { AhxanGlRenderer() }
     var glViewRef by remember { mutableStateOf<GLSurfaceView?>(null) }
 
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-    DisposableEffect(Unit) {
+    val isFirebaseReady = remember(context) { FirebaseApp.getApps(context).isNotEmpty() }
+    var currentUser by remember { mutableStateOf(if (isFirebaseReady) Firebase.auth.currentUser else null) }
+    DisposableEffect(isFirebaseReady) {
+        if (!isFirebaseReady) return@DisposableEffect onDispose {}
         val listener = FirebaseAuth.AuthStateListener { auth ->
             currentUser = auth.currentUser
         }
@@ -143,7 +146,9 @@ private fun AhxanAppRoot(onExitApp: () -> Unit) {
                 val user = currentUser
                 if (user == null) {
                     LaunchedEffect(Unit) { renderer.sceneMode = SceneMode.MENU_SHOWCASE }
-                    AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
+                    AuthScreen(onAuthSuccess = {
+                        if (isFirebaseReady) currentUser = Firebase.auth.currentUser
+                    })
                 } else {
                     val uid = user.uid
                     key(uid) {
