@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-debug-apk:
     runs-on: ubuntu-latest
@@ -50,10 +53,24 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew :app:assembleDebug --no-daemon
 
-      - name: Upload Debug APK
+      - name: Prepare APK file
+        run: cp app/build/outputs/apk/debug/app-debug.apk AhxanDrive-debug.apk
+
+      - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: AhxanDrive-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: AhxanDrive-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish direct APK to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-apk
+          name: Ahxan Drive APK (Latest)
+          body: Direct installable Android APK for Ahxan Drive.
+          files: AhxanDrive-debug.apk
+          make_latest: "true"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
