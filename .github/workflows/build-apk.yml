@@ -69,11 +69,29 @@ jobs:
       - name: Build Debug APK
         shell: bash
         run: |
+          echo "=== Key project files ==="
+          ls -la app/google-services.json app/src/main/res/drawable/ app/src/main/res/font/ 2>&1 || true
+          echo "========================="
+          CMD="gradle"
           if [ -f gradlew ]; then
             chmod +x gradlew
-            ./gradlew :app:assembleDebug --no-daemon --stacktrace
-          else
-            gradle :app:assembleDebug --no-daemon --stacktrace
+            CMD="./gradlew"
+          fi
+          set +e
+          $CMD :app:assembleDebug \
+            --no-daemon \
+            --no-build-cache \
+            --no-configuration-cache \
+            -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8" \
+            2>&1 | tee /tmp/build.log
+          RC=${PIPESTATUS[0]}
+          set -e
+          if [ "$RC" -ne 0 ]; then
+            echo "=== EXACT ERROR SUMMARY ==="
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            grep -nE "FAILURE:|What went wrong:|Execution failed|^e: |ERROR:|AAPT:|Caused by:|No such file|not found|cannot find" /tmp/build.log | head -n 40 | tee -a "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            exit "$RC"
           fi
 
       - name: Prepare APK file
