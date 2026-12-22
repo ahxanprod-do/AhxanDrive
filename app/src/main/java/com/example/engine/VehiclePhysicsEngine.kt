@@ -45,7 +45,9 @@ data class VehicleState(
     val hornActive: Boolean = false,
     val collisionImpulse: Float = 0f,
     val collisionCount: Int = 0,
-    val distanceTraveledM: Float = 0f
+    val distanceTraveledM: Float = 0f,
+    val fuelPercent: Float = 100f,
+    val refuelActive: Boolean = false
 )
 
 class VehiclePhysicsEngine {
@@ -291,6 +293,12 @@ class VehiclePhysicsEngine {
         val wheelDeltaDeg = (forwardVel * dt / wheelCirc) * 360f
         val driftFactor = (abs(lateralVel) / 8f).coerceIn(0f, 1f)
 
+        // Fuel consumption & petrol pump proximity auto-refill
+        val distToPump = sqrt((nx - WorldData.FUEL_X) * (nx - WorldData.FUEL_X) + (nz - WorldData.FUEL_Z) * (nz - WorldData.FUEL_Z))
+        val atPump = distToPump < 11.5f
+        val fuelDelta = if (atPump) dt * 28f else -(0.06f + abs(input.throttle) * 0.28f) * dt
+        val newFuel = (state.fuelPercent + fuelDelta).coerceIn(0f, 100f)
+
         return state.copy(
             x = nx,
             z = nz,
@@ -311,7 +319,9 @@ class VehiclePhysicsEngine {
             isBraking = isBraking,
             collisionImpulse = impulse,
             collisionCount = hitCount,
-            distanceTraveledM = state.distanceTraveledM + stepDist
+            distanceTraveledM = state.distanceTraveledM + stepDist,
+            fuelPercent = newFuel,
+            refuelActive = atPump && state.fuelPercent < 99.5f
         )
     }
 

@@ -11,19 +11,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -31,6 +28,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Highlight
+import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.LocalParking
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Warning
@@ -41,7 +40,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,23 +56,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.data.model.CameraMode
 import com.example.data.model.ControlMode
 import com.example.data.model.GameMode
 import com.example.data.model.GameSettings
 import com.example.data.model.MissionSpec
-import com.example.data.model.RoomPlayerState
 import com.example.data.model.TransmissionMode
 import com.example.data.model.VehicleCustomization
 import com.example.data.model.VehicleSpec
 import com.example.data.model.WeatherMode
+import com.example.engine.AiTrafficCar
 import com.example.engine.DrivingInput
-import com.example.engine.ProjectedTag
 import com.example.engine.VehicleAudioEngine
 import com.example.engine.VehiclePhysicsEngine
 import com.example.engine.VehicleState
@@ -87,7 +82,6 @@ import com.example.ui.components.StarRatingRow
 import com.example.ui.components.TouchSteeringWheel
 import com.example.ui.theme.AsphaltBorder
 import com.example.ui.theme.AsphaltDeep
-import com.example.ui.theme.AsphaltSurface
 import com.example.ui.theme.EmeraldGo
 import com.example.ui.theme.GoldAmber
 import com.example.ui.theme.PlatinumText
@@ -108,12 +102,8 @@ fun GameplayScreen(
     settings: GameSettings,
     weather: WeatherMode,
     activeMission: MissionSpec?,
-    roomCode: String?,
-    remotePlayers: List<RoomPlayerState>,
-    projectedTags: List<ProjectedTag>,
     onCycleWeather: () -> Unit,
-    onTelemetryFrame: (VehicleState, List<com.example.engine.AiTrafficCar>, CameraMode, Int) -> Unit,
-    onSyncMultiplayer: (VehicleState) -> Unit,
+    onTelemetryFrame: (VehicleState, List<AiTrafficCar>, CameraMode, Int) -> Unit,
     onMissionComplete: (MissionSpec, Int, Double, (Int) -> Unit) -> Unit,
     onSaveDistance: (Double) -> Unit,
     onOpenSettings: () -> Unit,
@@ -139,7 +129,7 @@ fun GameplayScreen(
         )
     }
 
-    // Inputs
+    // Driving inputs
     var throttleHeld by remember { mutableStateOf(false) }
     var brakeHeld by remember { mutableStateOf(false) }
     var steerLeftHeld by remember { mutableStateOf(false) }
@@ -161,7 +151,7 @@ fun GameplayScreen(
 
     BackHandler { paused = !paused }
 
-    // Start/stop native procedural audio engine
+    // Native procedural audio engine
     DisposableEffect(Unit) {
         audio.start()
         onDispose {
@@ -171,7 +161,7 @@ fun GameplayScreen(
         }
     }
 
-    // Optional Accelerometer Tilt Steering
+    // Accelerometer Tilt Steering
     DisposableEffect(settings.controlMode) {
         if (settings.controlMode != ControlMode.TILT) {
             tiltSteer = 0f
@@ -200,7 +190,6 @@ fun GameplayScreen(
     // Fixed-rate simulation loop (60 Hz target or 30 Hz from Settings)
     LaunchedEffect(paused, missionOutcome, settings.fpsLimit, car.id, custom) {
         var prevNs = System.nanoTime()
-        var syncAccum = 0f
         var tickAccum = 0f
         val delayMs = if (settings.fpsLimit <= 30) 32L else 16L
 
@@ -220,8 +209,9 @@ fun GameplayScreen(
                     }
                 }
 
+                val effectiveThrottle = if (throttleHeld && vehicleState.fuelPercent > 0.1f) 1f else 0f
                 val inp = DrivingInput(
-                    throttle = if (throttleHeld) 1f else 0f,
+                    throttle = effectiveThrottle,
                     brake = if (brakeHeld) 1f else 0f,
                     steerTarget = steerInput,
                     handbrake = handbrakeHeld,
@@ -245,7 +235,6 @@ fun GameplayScreen(
                 if (next.gear != prevGear) audio.triggerShift()
                 if (next.collisionImpulse > 2.6f) audio.triggerCrash(next.collisionImpulse)
 
-                // Indicator relay tick
                 if (next.leftIndicator || next.rightIndicator || next.hazardsOn) {
                     tickAccum += dt
                     if (tickAccum > 0.55f) {
@@ -260,20 +249,10 @@ fun GameplayScreen(
                 onTelemetryFrame(next, physics.trafficCars.toList(), cameraMode, cpIdx)
                 audio.updateTelemetry(next.rpm, car.enginePitchBase, hornHeld, next.driftFactor, true)
 
-                // Persist driven distance every 250m
                 if (next.distanceTraveledM - lastReportedDist >= 250f) {
                     val deltaKm = ((next.distanceTraveledM - lastReportedDist) / 1000f).toDouble()
                     lastReportedDist = next.distanceTraveledM
                     onSaveDistance(deltaKm)
-                }
-
-                // Online multiplayer rate-limited sync (~8 Hz)
-                if (!roomCode.isNullOrBlank() && gameMode == GameMode.MULTIPLAYER) {
-                    syncAccum += dt
-                    if (syncAccum >= 0.13f) {
-                        syncAccum = 0f
-                        onSyncMultiplayer(next)
-                    }
                 }
 
                 // Mission evaluation
@@ -324,43 +303,18 @@ fun GameplayScreen(
         }
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val density = LocalDensity.current
-        val wPx = with(density) { maxWidth.toPx() }
-        val hPx = with(density) { maxHeight.toPx() }
-
-        // Rain FX overlay
+    Box(modifier = Modifier.fillMaxSize()) {
         if (weather == WeatherMode.RAINY) {
             RainOverlay()
         }
 
-        // Projected remote multiplayer player name tags above 3D cars
-        for (tag in projectedTags) {
-            val tx = (tag.screenX * wPx).toInt() - 48
-            val ty = (tag.screenY * hPx).toInt() - 28
-            Surface(
-                modifier = Modifier.offset { IntOffset(tx, ty) },
-                shape = RoundedCornerShape(8.dp),
-                color = AsphaltDeep.copy(alpha = 0.78f),
-                border = BorderStroke(1.dp, TelemetryCyan)
-            ) {
-                Text(
-                    text = tag.name,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = PlatinumText
-                )
-            }
-        }
-
-        // Main Interactive HUD
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
                 .padding(10.dp)
         ) {
-            // Top-Left: Minimap + Mission badge
+            // Top-Left: Circular Compass Minimap + Mission badge
             Row(
                 modifier = Modifier.align(Alignment.TopStart),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -369,15 +323,14 @@ fun GameplayScreen(
                 CityMinimap(
                     vehicleState = vehicleState,
                     aiTraffic = physics.trafficCars,
-                    remotePlayers = remotePlayers,
                     activeMission = activeMission,
                     currentCpIdx = cpIdx
                 )
-                if (activeMission != null) {
+                if (activeMission != null && gameMode != GameMode.PARKING) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = AsphaltDeep.copy(alpha = 0.80f),
-                        border = BorderStroke(1.dp, GoldAmber.copy(alpha = 0.7f))
+                        color = Color(0xFF0A1426).copy(alpha = 0.86f),
+                        border = BorderStroke(1.2.dp, GoldAmber.copy(alpha = 0.78f))
                     ) {
                         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
                             Text(activeMission.title, style = MaterialTheme.typography.labelLarge, color = GoldAmber)
@@ -396,19 +349,91 @@ fun GameplayScreen(
                             }
                         }
                     }
-                } else if (!roomCode.isNullOrBlank()) {
-                    Surface(shape = RoundedCornerShape(10.dp), color = AsphaltDeep.copy(alpha = 0.80f)) {
+                }
+            }
+
+            // Centered Top Banner for Parking Mode (matching reference Panel #18) or Refuel / Out of Fuel alert
+            Column(
+                modifier = Modifier.align(Alignment.TopCenter),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (gameMode == GameMode.PARKING && activeMission != null) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF0A1426).copy(alpha = 0.88f),
+                        border = BorderStroke(1.5.dp, Color(0xFFFACC15))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Default.LocalParking, contentDescription = null, tint = Color(0xFFFACC15), modifier = Modifier.size(20.dp))
+                            Text("PARKING MODE", style = MaterialTheme.typography.titleMedium, color = PlatinumText, fontWeight = FontWeight.Black)
+                            val remain = (activeMission.timeLimitSec - elapsedSec).coerceAtLeast(0f).toInt()
+                            val mm = remain / 60
+                            val ss = remain % 60
+                            Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFFACC15)) {
+                                Text(
+                                    "%02d:%02d".format(mm, ss),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Color(0xFF0A0F1C),
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (vehicleState.refuelActive) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = EmeraldGo.copy(alpha = 0.90f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Default.LocalGasStation, contentDescription = null, tint = Color(0xFF052E16), modifier = Modifier.size(18.dp))
+                            Text(
+                                "REFUELING... ${vehicleState.fuelPercent.toInt()}%",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Color(0xFF052E16),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                } else if (vehicleState.fuelPercent <= 0.5f) {
+                    Button(
+                        onClick = { vehicleState = vehicleState.copy(fuelPercent = 100f) },
+                        colors = ButtonDefaults.buttonColors(containerColor = GoldAmber, contentColor = AsphaltDeep),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.height(48.dp).testTag("emergency_refuel_button")
+                    ) {
+                        Icon(Icons.Default.LocalGasStation, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("OUT OF FUEL — FREE REFILL", fontWeight = FontWeight.Bold)
+                    }
+                } else if (vehicleState.fuelPercent < 20f) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = RacingCrimson.copy(alpha = 0.85f)
+                    ) {
                         Text(
-                            "ROOM $roomCode • ${remotePlayers.size + 1} ONLINE",
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = TelemetryCyan
+                            "LOW FUEL (${vehicleState.fuelPercent.toInt()}%) — Visit green petrol pump",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = PlatinumText,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
             }
 
-            // Top-Right: Wallet, Weather, Camera switch, Pause
+            // Top-Right: Coins, Weather, Camera switch, Pause + Curved Tachometer Dial
             Column(
                 modifier = Modifier.align(Alignment.TopEnd),
                 horizontalAlignment = Alignment.End,
@@ -419,7 +444,7 @@ fun GameplayScreen(
                     Surface(
                         onClick = onCycleWeather,
                         shape = RoundedCornerShape(12.dp),
-                        color = AsphaltDeep.copy(alpha = 0.78f),
+                        color = Color(0xFF0A1426).copy(alpha = 0.85f),
                         border = BorderStroke(1.dp, AsphaltBorder),
                         modifier = Modifier.testTag("hud_weather_button")
                     ) {
@@ -434,8 +459,8 @@ fun GameplayScreen(
                             cameraMode = if (cameraMode == CameraMode.CHASE) CameraMode.COCKPIT else CameraMode.CHASE
                         },
                         shape = RoundedCornerShape(12.dp),
-                        color = AsphaltDeep.copy(alpha = 0.78f),
-                        border = BorderStroke(1.dp, TelemetryCyan.copy(alpha = 0.8f)),
+                        color = Color(0xFF0A1426).copy(alpha = 0.85f),
+                        border = BorderStroke(1.dp, TelemetryCyan.copy(alpha = 0.82f)),
                         modifier = Modifier.testTag("hud_camera_button")
                     ) {
                         Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -447,7 +472,7 @@ fun GameplayScreen(
                     IconButton(
                         onClick = { paused = true },
                         modifier = Modifier
-                            .background(AsphaltDeep.copy(alpha = 0.78f), CircleShape)
+                            .background(Color(0xFF0A1426).copy(alpha = 0.85f), CircleShape)
                             .testTag("hud_pause_button")
                     ) {
                         Icon(Icons.Default.Pause, contentDescription = "Pause", tint = PlatinumText)
@@ -458,13 +483,15 @@ fun GameplayScreen(
                     speedKmh = vehicleState.speedKmh,
                     rpm = vehicleState.rpm,
                     gear = vehicleState.gear,
+                    fuelPercent = vehicleState.fuelPercent,
+                    refuelActive = vehicleState.refuelActive,
                     leftInd = vehicleState.leftIndicator,
                     rightInd = vehicleState.rightIndicator,
                     headlightsOn = vehicleState.headlightsOn
                 )
             }
 
-            // Bottom-Left: Steering Controls + Indicators
+            // Bottom-Left: Steering Controls + Indicators/Hazards/Lights
             Column(
                 modifier = Modifier.align(Alignment.BottomStart),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -484,11 +511,11 @@ fun GameplayScreen(
                     )
                     IconButton(
                         onClick = { vehicleState = vehicleState.copy(hazardsOn = !vehicleState.hazardsOn) },
-                        modifier = Modifier.background(if (vehicleState.hazardsOn) RacingCrimson else AsphaltDeep.copy(alpha = 0.78f), CircleShape)
+                        modifier = Modifier.background(if (vehicleState.hazardsOn) RacingCrimson else Color(0xFF0A1426).copy(alpha = 0.82f), CircleShape)
                     ) { Icon(Icons.Default.Warning, contentDescription = "Hazards", tint = PlatinumText, modifier = Modifier.size(18.dp)) }
                     IconButton(
                         onClick = { vehicleState = vehicleState.copy(headlightsOn = !vehicleState.headlightsOn) },
-                        modifier = Modifier.background(if (vehicleState.headlightsOn) GoldAmber else AsphaltDeep.copy(alpha = 0.78f), CircleShape)
+                        modifier = Modifier.background(if (vehicleState.headlightsOn) GoldAmber else Color(0xFF0A1426).copy(alpha = 0.82f), CircleShape)
                     ) { Icon(Icons.Default.Highlight, contentDescription = "Headlights", tint = if (vehicleState.headlightsOn) AsphaltDeep else PlatinumText, modifier = Modifier.size(18.dp)) }
                 }
 
@@ -496,7 +523,7 @@ fun GameplayScreen(
                     ControlMode.WHEEL -> TouchSteeringWheel(onSteerChanged = { wheelSteer = it })
                     ControlMode.TILT -> Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = AsphaltDeep.copy(alpha = 0.75f),
+                        color = Color(0xFF0A1426).copy(alpha = 0.80f),
                         border = BorderStroke(1.dp, TelemetryCyan)
                     ) {
                         Text("TILT DEVICE TO STEER", modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.labelMedium, color = TelemetryCyan)
@@ -511,9 +538,9 @@ fun GameplayScreen(
                                         try { awaitRelease() } finally { steerLeftHeld = false }
                                     })
                                 },
-                            shape = RoundedCornerShape(14.dp),
-                            color = AsphaltDeep.copy(alpha = 0.78f),
-                            border = BorderStroke(1.5.dp, PlatinumText.copy(alpha = 0.75f))
+                            shape = CircleShape,
+                            color = Color(0xFF0A1426).copy(alpha = 0.84f),
+                            border = BorderStroke(2.dp, Color(0xFFCBD5E1).copy(alpha = 0.8f))
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Steer left", tint = PlatinumText, modifier = Modifier.size(30.dp))
@@ -528,9 +555,9 @@ fun GameplayScreen(
                                         try { awaitRelease() } finally { steerRightHeld = false }
                                     })
                                 },
-                            shape = RoundedCornerShape(14.dp),
-                            color = AsphaltDeep.copy(alpha = 0.78f),
-                            border = BorderStroke(1.5.dp, PlatinumText.copy(alpha = 0.75f))
+                            shape = CircleShape,
+                            color = Color(0xFF0A1426).copy(alpha = 0.84f),
+                            border = BorderStroke(2.dp, Color(0xFFCBD5E1).copy(alpha = 0.8f))
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Steer right", tint = PlatinumText, modifier = Modifier.size(30.dp))
@@ -540,7 +567,7 @@ fun GameplayScreen(
                 }
             }
 
-            // Bottom-Right: Horn, Handbrake, Manual Gears, Brake & Accelerator Pedals
+            // Bottom-Right: Horn, Handbrake, Manual Gears, Ribbed Brake & Accelerator Pedals
             Column(
                 modifier = Modifier.align(Alignment.BottomEnd),
                 horizontalAlignment = Alignment.End,
@@ -554,7 +581,7 @@ fun GameplayScreen(
                     Surface(
                         modifier = Modifier
                             .height(48.dp)
-                            .width(64.dp)
+                            .width(62.dp)
                             .pointerInput(Unit) {
                                 detectTapGestures(onPress = {
                                     hornHeld = true
@@ -562,8 +589,8 @@ fun GameplayScreen(
                                 })
                             },
                         shape = RoundedCornerShape(10.dp),
-                        color = if (hornHeld) GoldAmber else AsphaltDeep.copy(alpha = 0.8f),
-                        border = BorderStroke(1.dp, GoldAmber)
+                        color = if (hornHeld) GoldAmber else Color(0xFF0A1426).copy(alpha = 0.85f),
+                        border = BorderStroke(1.2.dp, GoldAmber)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(Icons.Default.Campaign, contentDescription = "Horn", tint = if (hornHeld) AsphaltDeep else GoldAmber)
@@ -580,8 +607,8 @@ fun GameplayScreen(
                                 })
                             },
                         shape = RoundedCornerShape(10.dp),
-                        color = if (handbrakeHeld) RacingCrimson else AsphaltDeep.copy(alpha = 0.8f),
-                        border = BorderStroke(1.dp, RacingCrimson)
+                        color = if (handbrakeHeld) RacingCrimson else Color(0xFF0A1426).copy(alpha = 0.85f),
+                        border = BorderStroke(1.2.dp, RacingCrimson)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text("HOLD P", style = MaterialTheme.typography.labelSmall, color = PlatinumText, fontWeight = FontWeight.Bold)
@@ -590,36 +617,55 @@ fun GameplayScreen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
                     HoldPedalButton("BRAKE", RacingCrimson, height = 84.dp, width = 68.dp, onPressChanged = { brakeHeld = it })
-                    HoldPedalButton("GAS", EmeraldGo, height = 108.dp, width = 68.dp, onPressChanged = { throttleHeld = it })
+                    HoldPedalButton("GAS", EmeraldGo, height = 112.dp, width = 66.dp, onPressChanged = { throttleHeld = it })
                 }
             }
         }
     }
 
-    // Pause Dialog
+    // Pause Dialog matching reference Panel #14
     if (paused) {
         AlertDialog(
             onDismissRequest = { paused = false },
-            containerColor = AsphaltSurface,
-            title = { Text("PAUSED", style = MaterialTheme.typography.headlineMedium, color = PlatinumText) },
-            text = { Text("${car.name} • ${"%.2f".format(vehicleState.distanceTraveledM / 1000f)} km this drive", color = SteelMuted) },
-            confirmButton = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            containerColor = Color(0xFF0B1426),
+            title = {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text("PAUSED", style = MaterialTheme.typography.headlineLarge, color = PlatinumText, fontWeight = FontWeight.Black)
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        "${car.name} • ${"%.2f".format(vehicleState.distanceTraveledM / 1000f)} km • Fuel ${vehicleState.fuelPercent.toInt()}%",
+                        color = SteelMuted
+                    )
                     Button(
                         onClick = { paused = false },
                         modifier = Modifier.fillMaxWidth().height(48.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldGo, contentColor = AsphaltDeep)
-                    ) { Text("RESUME", fontWeight = FontWeight.Bold) }
-                    OutlinedButton(onClick = { paused = false; onOpenSettings() }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                        Text("SETTINGS", color = PlatinumText)
-                    }
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A), contentColor = PlatinumText)
+                    ) { Text("Resume", fontWeight = FontWeight.Bold) }
+                    Button(
+                        onClick = { paused = false; onOpenSettings() },
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB), contentColor = PlatinumText)
+                    ) { Text("Settings", fontWeight = FontWeight.Bold) }
                     Button(
                         onClick = { paused = false; onExitToMenu() },
                         modifier = Modifier.fillMaxWidth().height(48.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = RacingCrimson)
-                    ) { Text("MAIN MENU", fontWeight = FontWeight.Bold) }
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED), contentColor = PlatinumText)
+                    ) { Text("Main Menu", fontWeight = FontWeight.Bold) }
+                    Button(
+                        onClick = { paused = false; onExitToMenu() },
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626), contentColor = PlatinumText)
+                    ) { Text("Quit Game", fontWeight = FontWeight.Bold) }
                 }
-            }
+            },
+            confirmButton = {}
         )
     }
 
@@ -628,12 +674,13 @@ fun GameplayScreen(
     if (outcome != null && activeMission != null) {
         AlertDialog(
             onDismissRequest = {},
-            containerColor = AsphaltSurface,
+            containerColor = Color(0xFF0B1426),
             title = {
                 Text(
                     if (outcome.success) "MISSION COMPLETED!" else "MISSION FAILED",
                     style = MaterialTheme.typography.headlineMedium,
-                    color = if (outcome.success) GoldAmber else RacingCrimson
+                    color = if (outcome.success) GoldAmber else RacingCrimson,
+                    fontWeight = FontWeight.Bold
                 )
             },
             text = {
@@ -653,7 +700,7 @@ fun GameplayScreen(
             confirmButton = {
                 Button(
                     onClick = onExitToMenu,
-                    colors = ButtonDefaults.buttonColors(containerColor = GoldAmber, contentColor = AsphaltDeep),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFACC15), contentColor = Color(0xFF0A0F1C)),
                     modifier = Modifier.fillMaxWidth().height(48.dp)
                 ) { Text("OK", fontWeight = FontWeight.Bold) }
             }
@@ -666,11 +713,11 @@ private fun SmallToggleIcon(label: String, active: Boolean, activeColor: Color, 
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = if (active) activeColor else AsphaltDeep.copy(alpha = 0.78f),
+        color = if (active) activeColor else Color(0xFF0A1426).copy(alpha = 0.82f),
         border = BorderStroke(1.dp, if (active) PlatinumText else AsphaltBorder)
     ) {
         Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-            Text(label, style = MaterialTheme.typography.labelLarge, color = if (active) AsphaltDeep else PlatinumText)
+            Text(label, style = MaterialTheme.typography.labelLarge, color = if (active) AsphaltDeep else PlatinumText, fontWeight = FontWeight.Bold)
         }
     }
 }

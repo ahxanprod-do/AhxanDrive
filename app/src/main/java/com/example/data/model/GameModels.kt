@@ -1,11 +1,5 @@
 package com.example.data.model
 
-import androidx.annotation.Keep
-import com.google.firebase.Timestamp
-import com.google.firebase.firestore.DocumentId
-import com.google.firebase.firestore.IgnoreExtraProperties
-import com.google.firebase.firestore.ServerTimestamp
-
 sealed interface UiState<out T> {
     data object Loading : UiState<Nothing>
     data class Success<T>(val data: T) : UiState<T>
@@ -31,7 +25,7 @@ enum class CameraMode(val label: String) {
 
 enum class ControlMode(val label: String) {
     BUTTONS("Buttons"),
-    WHEEL("Wheel"),
+    WHEEL("360° Wheel"),
     TILT("Tilt")
 }
 
@@ -41,16 +35,16 @@ enum class TransmissionMode(val label: String) {
 }
 
 enum class GraphicsQuality(val label: String, val fogScale: Float, val drawDist: Float) {
-    LOW("Low", 1.35f, 120f),
-    MEDIUM("Medium", 1.0f, 175f),
-    HIGH("High", 0.85f, 230f),
-    ULTRA("Ultra", 0.72f, 290f)
+    LOW("Low", 1.35f, 130f),
+    MEDIUM("Medium", 1.0f, 185f),
+    HIGH("High", 0.80f, 240f),
+    ULTRA("Ultra", 0.65f, 310f)
 }
 
 enum class PaintFinish(val label: String, val specBoost: Float, val price: Int) {
-    GLOSS("Gloss", 0.55f, 0),
-    METALLIC("Metallic", 0.95f, 800),
-    MATTE("Matte", 0.14f, 1200)
+    GLOSS("Gloss", 0.58f, 0),
+    METALLIC("Metallic", 0.96f, 800),
+    MATTE("Matte", 0.16f, 1200)
 }
 
 enum class AppLanguage(val code: String, val label: String) {
@@ -62,8 +56,7 @@ enum class AppLanguage(val code: String, val label: String) {
 enum class GameMode {
     FREE_DRIVE,
     PARKING,
-    MISSION,
-    MULTIPLAYER
+    MISSION
 }
 
 data class GameSettings(
@@ -73,40 +66,31 @@ data class GameSettings(
     val controlMode: ControlMode = ControlMode.BUTTONS,
     val steeringSensitivity: Float = 0.75f,
     val transmissionMode: TransmissionMode = TransmissionMode.AUTO,
-    val cameraDistance: Float = 7.2f,
+    val cameraDistance: Float = 6.8f,
     val invertCamera: Boolean = false,
     val musicVolume: Float = 0.65f,
-    val engineVolume: Float = 0.80f,
-    val sfxVolume: Float = 0.80f,
+    val engineVolume: Float = 0.85f,
+    val sfxVolume: Float = 0.85f,
     val vibrationEnabled: Boolean = true,
     val reducedMotion: Boolean = false,
     val language: AppLanguage = AppLanguage.ENGLISH,
     val hasSeenIntro: Boolean = false
 )
 
-@Keep
-@IgnoreExtraProperties
 data class UserProfile(
-    @DocumentId val id: String = "",
-    val userId: String = "",
-    val displayName: String = "Driver",
+    val driverId: String = "AX-84271",
+    val displayName: String = "Ahxan Driver",
     val avatarIndex: Int = 0,
     val level: Int = 1,
     val xp: Int = 0,
-    val coins: Int = 15000,
+    val coins: Int = 25000,
     val distanceKm: Double = 0.0,
     val missionsCompleted: Int = 0,
     val selectedVehicleId: String = "scorpio_classic",
-    val ownedVehicleIds: List<String> = listOf("scorpio_classic", "alto_800"),
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null
+    val ownedVehicleIds: List<String> = listOf("scorpio_classic", "alto_800", "m5_gt_spec")
 )
 
-@Keep
-@IgnoreExtraProperties
 data class VehicleCustomization(
-    @DocumentId val id: String = "",
-    val userId: String = "",
     val vehicleId: String = "scorpio_classic",
     val paintHex: String = "#1D2433",
     val finish: String = "METALLIC",
@@ -116,68 +100,21 @@ data class VehicleCustomization(
     val engineLv: Int = 1,
     val brakeLv: Int = 1,
     val handlingLv: Int = 1,
-    val suspensionLv: Int = 1,
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null
+    val suspensionLv: Int = 1
 )
 
-@Keep
-@IgnoreExtraProperties
 data class MissionRecord(
-    @DocumentId val id: String = "",
-    val userId: String = "",
     val missionId: String = "",
     val stars: Int = 1,
     val bestTimeSec: Double = 0.0,
     val rewardClaimed: Boolean = false,
     val rewardAmount: Int = 0,
-    val completionsCount: Int = 1,
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null
-)
-
-@Keep
-@IgnoreExtraProperties
-data class MultiplayerRoom(
-    @DocumentId val id: String = "",
-    val roomCode: String = "",
-    val hostUid: String = "",
-    val hostName: String = "",
-    val visibility: String = "PUBLIC",
-    val status: String = "WAITING",
-    val weather: String = "SUNNY",
-    val maxPlayers: Int = 8,
-    val memberUids: List<String> = emptyList(),
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null
-)
-
-@Keep
-@IgnoreExtraProperties
-data class RoomPlayerState(
-    @DocumentId val id: String = "",
-    val playerId: String = "",
-    val roomCode: String = "",
-    val memberUids: List<String> = emptyList(),
-    val displayName: String = "Driver",
-    val vehicleId: String = "scorpio_classic",
-    val paintHex: String = "#1D2433",
-    val plateText: String = "DL01AX007",
-    val x: Double = 0.0,
-    val y: Double = 0.0,
-    val z: Double = 0.0,
-    val heading: Double = 0.0,
-    val speed: Double = 0.0,
-    val steer: Double = 0.0,
-    val lightsOn: Boolean = false,
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null
+    val completionsCount: Int = 1
 )
 
 enum class ScreenRoute {
     INTRO_PRESENTS,
     INTRO_TITLE,
-    AUTH,
     MAIN_MENU,
     PLAY_MENU,
     GAMEPLAY,
@@ -186,11 +123,6 @@ enum class ScreenRoute {
     CAR_DETAIL,
     MISSIONS,
     MISSION_DETAIL,
-    MULTIPLAYER_MENU,
-    CREATE_ROOM,
-    JOIN_ROOM,
-    ROOM_LIST,
-    ROOM_LOBBY,
     PROFILE,
     SETTINGS
 }

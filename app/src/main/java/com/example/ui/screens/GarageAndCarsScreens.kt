@@ -33,7 +33,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.EventSeat
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Pin
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.TireRepair
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -45,8 +50,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,7 +61,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -91,7 +96,7 @@ fun CarCollectionScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(AsphaltDeep.copy(alpha = 0.88f))
+            .background(Color(0xFF060B18).copy(alpha = 0.88f))
             .safeDrawingPadding()
             .padding(16.dp)
     ) {
@@ -101,19 +106,25 @@ fun CarCollectionScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(onClick = onBack, modifier = Modifier.height(48.dp)) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = PlatinumText)
                         Spacer(modifier = Modifier.width(4.dp))
                         Text("Back", color = PlatinumText)
                     }
-                    Text("CAR COLLECTION (${VehicleCatalog.all.size})", style = MaterialTheme.typography.headlineMedium, color = PlatinumText)
+                    Text(
+                        "CAR COLLECTION (${VehicleCatalog.all.size})",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = PlatinumText,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
                 CoinBalancePill(coins = profile.coins)
             }
             Spacer(modifier = Modifier.height(12.dp))
+            // Glossy 3-column landscape grid matching reference Panel #11
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 185.dp),
+                columns = GridCells.Fixed(3),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize()
@@ -121,21 +132,29 @@ fun CarCollectionScreen(
                 items(VehicleCatalog.all, key = { it.id }) { car ->
                     val owned = profile.ownedVehicleIds.contains(car.id)
                     val active = profile.selectedVehicleId == car.id
+                    val paintCol = parseColorSafe(car.defaultPaintHex)
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(142.dp)
+                            .height(128.dp)
                             .testTag("car_card_${car.id}")
                             .clickable { onSelectInspect(car) },
                         shape = RoundedCornerShape(14.dp),
-                        color = AsphaltSurface,
+                        color = Color(0xFF0B1426),
                         border = BorderStroke(
-                            if (active) 2.dp else 1.dp,
-                            if (active) GoldAmber else if (owned) TelemetryCyan.copy(alpha = 0.5f) else AsphaltBorder
+                            if (active) 2.2.dp else 1.dp,
+                            if (active) Color(0xFFFACC15) else if (owned) TelemetryCyan.copy(alpha = 0.6f) else AsphaltBorder
                         )
                     ) {
                         Column(
-                            modifier = Modifier.fillMaxSize().padding(12.dp),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(paintCol.copy(alpha = 0.24f), Color.Transparent)
+                                    )
+                                )
+                                .padding(12.dp),
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(
@@ -147,12 +166,18 @@ fun CarCollectionScreen(
                                     modifier = Modifier
                                         .size(28.dp)
                                         .clip(CircleShape)
-                                        .background(parseColorSafe(car.defaultPaintHex))
-                                        .border(1.dp, PlatinumText.copy(alpha = 0.5f), CircleShape)
+                                        .background(paintCol)
+                                        .border(1.2.dp, PlatinumText.copy(alpha = 0.6f), CircleShape)
                                 )
                                 if (active) {
-                                    Surface(shape = RoundedCornerShape(6.dp), color = GoldAmber) {
-                                        Text("ACTIVE", modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = AsphaltDeep, fontWeight = FontWeight.Bold)
+                                    Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFFACC15)) {
+                                        Text(
+                                            "ACTIVE",
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color(0xFF0A0F1C),
+                                            fontWeight = FontWeight.Black
+                                        )
                                     }
                                 } else if (owned) {
                                     Icon(Icons.Default.CheckCircle, contentDescription = "Owned", tint = EmeraldGo, modifier = Modifier.size(20.dp))
@@ -161,17 +186,17 @@ fun CarCollectionScreen(
                                 }
                             }
                             Column {
-                                Text(car.name, style = MaterialTheme.typography.titleLarge, color = PlatinumText, maxLines = 1)
-                                Text(car.segment, style = MaterialTheme.typography.labelSmall, color = SteelMuted)
+                                Text(car.name, style = MaterialTheme.typography.titleMedium, color = PlatinumText, maxLines = 1, fontWeight = FontWeight.Bold)
+                                Text(car.segment, style = MaterialTheme.typography.labelSmall, color = SteelMuted, maxLines = 1)
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("${car.topSpeedKmh.toInt()} km/h", style = MaterialTheme.typography.labelMedium, color = TelemetryCyan)
+                                Text("${car.topSpeedKmh.toInt()} km/h", style = MaterialTheme.typography.labelSmall, color = TelemetryCyan)
                                 Text(
-                                    text = if (owned) "OWNED" else "%,d".format(car.price),
+                                    text = if (owned) "Owned" else "%,d".format(car.price),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = if (owned) EmeraldGo else GoldAmber,
                                     fontWeight = FontWeight.Bold
@@ -201,7 +226,7 @@ fun CarDetailScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(AsphaltDeep.copy(alpha = 0.55f))
+            .background(Color(0xFF060B18).copy(alpha = 0.45f))
             .safeDrawingPadding()
             .padding(16.dp)
     ) {
@@ -222,10 +247,10 @@ fun CarDetailScreen(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .width(340.dp)
-                .padding(top = 56.dp),
+                .padding(top = 54.dp),
             shape = RoundedCornerShape(18.dp),
-            color = AsphaltSurface.copy(alpha = 0.94f),
-            border = BorderStroke(1.dp, AsphaltBorder)
+            color = Color(0xFF0B1426).copy(alpha = 0.94f),
+            border = BorderStroke(1.2.dp, AsphaltBorder)
         ) {
             Column(
                 modifier = Modifier
@@ -233,20 +258,17 @@ fun CarDetailScreen(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(car.name, style = MaterialTheme.typography.headlineMedium, color = PlatinumText)
+                Text(car.name, style = MaterialTheme.typography.headlineMedium, color = PlatinumText, fontWeight = FontWeight.Bold)
                 Text("${car.segment} • ${car.gears}-Speed • ${car.interior.variantLabel}", style = MaterialTheme.typography.labelMedium, color = GoldAmber)
 
-                StatBar("Top Speed", "${car.topSpeedKmh.toInt()} km/h", car.topSpeedKmh / 220f, TelemetryCyan)
-                StatBar("Acceleration", "${"%.1f".format(car.accelForce)}", car.accelForce / 16f, GoldAmber)
+                StatBar("Top Speed", "${car.topSpeedKmh.toInt()} km/h", car.topSpeedKmh / 290f, TelemetryCyan)
+                StatBar("Acceleration", "${"%.1f".format(car.accelForce)}", car.accelForce / 18f, GoldAmber)
                 StatBar("Braking", "${"%.1f".format(car.brakeForce)}", car.brakeForce / 24f, EmeraldGo)
                 StatBar("Grip & Handling", "${(car.grip * 100).toInt()}%", car.grip, RacingCrimson)
 
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = AsphaltSurfaceHigh
-                ) {
+                Surface(shape = RoundedCornerShape(10.dp), color = AsphaltSurfaceHigh) {
                     Column(modifier = Modifier.padding(10.dp)) {
-                        Text("MODEL-SPECIFIC 3D INTERIOR", style = MaterialTheme.typography.labelSmall, color = TelemetryCyan)
+                        Text("MODEL-SPECIFIC 3D RHD INTERIOR", style = MaterialTheme.typography.labelSmall, color = TelemetryCyan)
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(car.interior.interiorNote, style = MaterialTheme.typography.bodyMedium, color = SteelMuted)
                     }
@@ -256,11 +278,11 @@ fun CarDetailScreen(
                     Button(
                         onClick = onSelect,
                         modifier = Modifier.fillMaxWidth().height(48.dp).testTag("select_car_button"),
-                        colors = ButtonDefaults.buttonColors(containerColor = GoldAmber, contentColor = AsphaltDeep)
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFACC15), contentColor = Color(0xFF0A0F1C))
                     ) {
                         Icon(Icons.Default.DirectionsCar, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (profile.selectedVehicleId == car.id) "SELECTED" else "SELECT CAR")
+                        Text(if (profile.selectedVehicleId == car.id) "SELECTED" else "SELECT CAR", fontWeight = FontWeight.Bold)
                     }
                     OutlinedButton(
                         onClick = onOpenGarage,
@@ -276,14 +298,12 @@ fun CarDetailScreen(
                         onClick = { showBuyConfirm = true },
                         enabled = canAfford,
                         modifier = Modifier.fillMaxWidth().height(48.dp).testTag("buy_car_button"),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = EmeraldGo,
-                            contentColor = AsphaltDeep
-                        )
+                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldGo, contentColor = AsphaltDeep)
                     ) {
                         Text(
                             if (canAfford) "UNLOCK • %,d COINS".format(car.price)
-                            else "NEED %,d COINS".format(car.price)
+                            else "NEED %,d COINS".format(car.price),
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
@@ -296,7 +316,7 @@ fun CarDetailScreen(
             onDismissRequest = { showBuyConfirm = false },
             containerColor = AsphaltSurface,
             title = { Text("Unlock ${car.name}?", color = PlatinumText) },
-            text = { Text("Spend %,d virtual coins to add ${car.name} to your garage?".format(car.price), color = SteelMuted) },
+            text = { Text("Spend %,d virtual coins to add ${car.name} to your offline garage?".format(car.price), color = SteelMuted) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -313,11 +333,17 @@ fun CarDetailScreen(
     }
 }
 
+private data class GarageCategory(val label: String, val icon: ImageVector)
+
 @Composable
 fun GarageScreen(
     car: VehicleSpec,
+    ownedVehicles: List<VehicleSpec>,
+    selectedVehicleId: String,
     saved: VehicleCustomization,
     coins: Int,
+    onSwitchGarageCar: (VehicleSpec) -> Unit,
+    onSelectActiveCar: () -> Unit,
     onPreviewChanged: (VehicleCustomization) -> Unit,
     onOrbitDrag: (dx: Float, dy: Float) -> Unit,
     onApplyPurchase: (VehicleCustomization, Int) -> Unit,
@@ -325,8 +351,19 @@ fun GarageScreen(
 ) {
     BackHandler { onBack() }
 
+    val categories = remember {
+        listOf(
+            GarageCategory("Cars", Icons.Default.DirectionsCar),
+            GarageCategory("Colors", Icons.Default.Palette),
+            GarageCategory("Wheels", Icons.Default.TireRepair),
+            GarageCategory("Plate", Icons.Default.Pin),
+            GarageCategory("Interior", Icons.Default.EventSeat),
+            GarageCategory("Tune", Icons.Default.Speed)
+        )
+    }
+
     var draft by remember(saved, car.id) { mutableStateOf(saved) }
-    var activeTab by remember { mutableIntStateOf(0) }
+    var activeCat by remember { mutableIntStateOf(0) }
     var showConfirm by remember { mutableStateOf(false) }
 
     val paintCost = if (draft.paintHex != saved.paintHex) 500 else 0
@@ -341,6 +378,7 @@ fun GarageScreen(
         (draft.handlingLv - saved.handlingLv).coerceAtLeast(0) +
         (draft.suspensionLv - saved.suspensionLv).coerceAtLeast(0)) * 900
     val totalCost = paintCost + finishCost + rimCost + trimCost + plateCost + upgradeCost
+    val hasChanges = draft != saved
 
     fun updateDraft(updated: VehicleCustomization) {
         draft = updated
@@ -348,7 +386,7 @@ fun GarageScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-        // Left drag-to-orbit interactive 3D showroom zone
+        // Full-screen interactive 3D drag-to-orbit turntable
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -369,145 +407,217 @@ fun GarageScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onBack, modifier = Modifier.height(48.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(
+                    onClick = onBack,
+                    modifier = Modifier.height(48.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = Color(0xFF0A1426).copy(alpha = 0.85f))
+                ) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = PlatinumText)
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("Back", color = PlatinumText)
                 }
-                Column {
-                    Text("3D GARAGE", style = MaterialTheme.typography.titleLarge, color = PlatinumText)
-                    Text("${car.name} • Drag to rotate", style = MaterialTheme.typography.labelSmall, color = SteelMuted)
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xFF0A1426).copy(alpha = 0.85f),
+                    border = BorderStroke(1.dp, AsphaltBorder)
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                        Text(car.name, style = MaterialTheme.typography.titleMedium, color = PlatinumText, fontWeight = FontWeight.Bold)
+                        Text("Drag showroom to rotate 360°", style = MaterialTheme.typography.labelSmall, color = SteelMuted)
+                    }
                 }
             }
             CoinBalancePill(coins = coins)
         }
 
-        // Right-hand Customization Panel
-        Surface(
+        // Left-side vertical category rail matching reference Panel #10
+        Column(
             modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .fillMaxHeight()
-                .width(340.dp)
-                .padding(top = 68.dp, bottom = 14.dp, end = 14.dp),
-            shape = RoundedCornerShape(18.dp),
-            color = AsphaltSurface.copy(alpha = 0.92f),
-            border = BorderStroke(1.dp, AsphaltBorder)
+                .align(Alignment.CenterStart)
+                .padding(start = 14.dp, top = 64.dp, bottom = 14.dp)
+                .width(126.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                TabRow(
-                    selectedTabIndex = activeTab,
-                    containerColor = Color.Transparent,
-                    contentColor = GoldAmber
+            categories.forEachIndexed { idx, cat ->
+                val selected = activeCat == idx
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("garage_cat_${cat.label.lowercase()}")
+                        .clickable { activeCat = idx },
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (selected) Color(0xFFFACC15) else Color(0xFF0A1426).copy(alpha = 0.90f),
+                    border = BorderStroke(1.dp, if (selected) Color(0xFFFACC15) else AsphaltBorder)
                 ) {
-                    listOf("Color", "Style", "Tune").forEachIndexed { idx, title ->
-                        Tab(
-                            selected = activeTab == idx,
-                            onClick = { activeTab = idx },
-                            text = { Text(title, style = MaterialTheme.typography.labelLarge) }
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            cat.icon,
+                            contentDescription = null,
+                            tint = if (selected) Color(0xFF0A0F1C) else GoldAmber,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            cat.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (selected) Color(0xFF0A0F1C) else PlatinumText,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
+            }
+        }
 
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    when (activeTab) {
-                        0 -> {
-                            Text("Body Paint (500 coins)", style = MaterialTheme.typography.labelMedium, color = GoldAmber)
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                items(VehicleCatalog.paintSwatches) { (hex, _) ->
-                                    val selected = draft.paintHex.equals(hex, ignoreCase = true)
-                                    Box(
-                                        modifier = Modifier
-                                            .size(48.dp)
-                                            .clip(CircleShape)
-                                            .background(parseColorSafe(hex))
-                                            .border(if (selected) 3.dp else 1.dp, if (selected) GoldAmber else AsphaltBorder, CircleShape)
-                                            .clickable { updateDraft(draft.copy(paintHex = hex)) }
+        // Compact Bottom-Center / Right Options Tray leaving center 3D car prominently visible
+        Surface(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(start = 152.dp, end = 176.dp, bottom = 14.dp)
+                .fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            color = Color(0xFF0A1426).copy(alpha = 0.90f),
+            border = BorderStroke(1.dp, AsphaltBorder)
+        ) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                when (activeCat) {
+                    0 -> {
+                        Text("Owned Vehicles (${ownedVehicles.size})", style = MaterialTheme.typography.labelSmall, color = GoldAmber)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(ownedVehicles, key = { it.id }) { v ->
+                                val isShowing = v.id == car.id
+                                FilterChip(
+                                    selected = isShowing,
+                                    onClick = { onSwitchGarageCar(v) },
+                                    label = { Text(v.name, style = MaterialTheme.typography.labelMedium) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = Color(0xFFFACC15),
+                                        selectedLabelColor = Color(0xFF0A0F1C)
                                     )
-                                }
-                            }
-                            Text("Paint Finish", style = MaterialTheme.typography.labelMedium, color = GoldAmber)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                PaintFinish.entries.forEach { fin ->
-                                    FilterChip(
-                                        selected = draft.finish == fin.name,
-                                        onClick = { updateDraft(draft.copy(finish = fin.name)) },
-                                        label = { Text("${fin.label} ${if (fin.price > 0) "(${fin.price})" else ""}") },
-                                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = GoldAmber, selectedLabelColor = AsphaltDeep)
-                                    )
-                                }
+                                )
                             }
                         }
-                        1 -> {
-                            Text("Wheel Rims (600 coins)", style = MaterialTheme.typography.labelMedium, color = GoldAmber)
-                            VehicleCatalog.rimStyleNames.forEachIndexed { idx, name ->
+                    }
+                    1 -> {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            items(VehicleCatalog.paintSwatches) { (hex, _) ->
+                                val selected = draft.paintHex.equals(hex, ignoreCase = true)
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .background(parseColorSafe(hex))
+                                        .border(if (selected) 3.dp else 1.2.dp, if (selected) Color(0xFFFACC15) else AsphaltBorder, CircleShape)
+                                        .clickable { updateDraft(draft.copy(paintHex = hex)) }
+                                )
+                            }
+                        }
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(PaintFinish.entries) { fin ->
+                                FilterChip(
+                                    selected = draft.finish == fin.name,
+                                    onClick = { updateDraft(draft.copy(finish = fin.name)) },
+                                    label = { Text("${fin.label}${if (fin.price > 0) " (${fin.price})" else ""}") },
+                                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = GoldAmber, selectedLabelColor = AsphaltDeep)
+                                )
+                            }
+                        }
+                    }
+                    2 -> {
+                        Text("Wheel Rims (600 coins)", style = MaterialTheme.typography.labelSmall, color = GoldAmber)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(VehicleCatalog.rimStyleNames.size) { idx ->
                                 FilterChip(
                                     selected = draft.rimStyle == idx,
                                     onClick = { updateDraft(draft.copy(rimStyle = idx)) },
-                                    label = { Text(name) },
-                                    modifier = Modifier.fillMaxWidth()
+                                    label = { Text(VehicleCatalog.rimStyleNames[idx]) }
                                 )
                             }
-                            Text("Interior Trim (700 coins)", style = MaterialTheme.typography.labelMedium, color = GoldAmber)
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                VehicleCatalog.interiorTrimNames.forEachIndexed { idx, name ->
-                                    FilterChip(
-                                        selected = draft.interiorTrim == idx,
-                                        onClick = { updateDraft(draft.copy(interiorTrim = idx)) },
-                                        label = { Text(name, style = MaterialTheme.typography.labelSmall) }
-                                    )
-                                }
-                            }
-                            OutlinedTextField(
-                                value = draft.plateText,
-                                onValueChange = {
-                                    if (it.length <= 12) updateDraft(draft.copy(plateText = it.uppercase()))
-                                },
-                                label = { Text("Indian Number Plate (300 coins)") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
                         }
-                        2 -> {
-                            Text("Performance Upgrades (900 / level)", style = MaterialTheme.typography.labelMedium, color = GoldAmber)
-                            UpgradeRow("Engine", draft.engineLv, saved.engineLv) { updateDraft(draft.copy(engineLv = it)) }
-                            UpgradeRow("Braking", draft.brakeLv, saved.brakeLv) { updateDraft(draft.copy(brakeLv = it)) }
-                            UpgradeRow("Handling", draft.handlingLv, saved.handlingLv) { updateDraft(draft.copy(handlingLv = it)) }
-                            UpgradeRow("Suspension", draft.suspensionLv, saved.suspensionLv) { updateDraft(draft.copy(suspensionLv = it)) }
+                    }
+                    3 -> {
+                        OutlinedTextField(
+                            value = draft.plateText,
+                            onValueChange = { if (it.length <= 12) updateDraft(draft.copy(plateText = it.uppercase())) },
+                            label = { Text("Indian Number Plate (300 coins)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    4 -> {
+                        Text("Interior Trim (700 coins)", style = MaterialTheme.typography.labelSmall, color = GoldAmber)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(VehicleCatalog.interiorTrimNames.size) { idx ->
+                                FilterChip(
+                                    selected = draft.interiorTrim == idx,
+                                    onClick = { updateDraft(draft.copy(interiorTrim = idx)) },
+                                    label = { Text(VehicleCatalog.interiorTrimNames[idx]) }
+                                )
+                            }
+                        }
+                    }
+                    5 -> {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            CompactUpgrade("ENG", draft.engineLv, saved.engineLv, Modifier.weight(1f)) { updateDraft(draft.copy(engineLv = it)) }
+                            CompactUpgrade("BRK", draft.brakeLv, saved.brakeLv, Modifier.weight(1f)) { updateDraft(draft.copy(brakeLv = it)) }
+                            CompactUpgrade("HND", draft.handlingLv, saved.handlingLv, Modifier.weight(1f)) { updateDraft(draft.copy(handlingLv = it)) }
+                            CompactUpgrade("SUS", draft.suspensionLv, saved.suspensionLv, Modifier.weight(1f)) { updateDraft(draft.copy(suspensionLv = it)) }
                         }
                     }
                 }
+            }
+        }
 
-                // Apply Footer
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(AsphaltDeep.copy(alpha = 0.8f))
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+        // Bottom-Right glossy yellow CTA matching reference Panel #10 ("Select Car" / "Apply")
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 14.dp, bottom = 14.dp)
+                .width(154.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (hasChanges) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color(0xFF0A1426).copy(alpha = 0.88f)
                 ) {
-                    Column {
-                        Text("COST", style = MaterialTheme.typography.labelSmall, color = SteelMuted)
-                        Text(if (totalCost == 0) "Free" else "%,d".format(totalCost), style = MaterialTheme.typography.titleLarge, color = GoldAmber)
-                    }
-                    Button(
-                        onClick = {
-                            if (totalCost > 0) showConfirm = true
-                            else onApplyPurchase(draft, 0)
-                        },
-                        enabled = coins >= totalCost && draft != saved,
-                        modifier = Modifier.height(48.dp).testTag("apply_custom_button"),
-                        colors = ButtonDefaults.buttonColors(containerColor = GoldAmber, contentColor = AsphaltDeep)
-                    ) {
-                        Text("APPLY", fontWeight = FontWeight.Bold)
-                    }
+                    Text(
+                        if (totalCost == 0) "Free change" else "Cost: %,d".format(totalCost),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = GoldAmber,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Button(
+                    onClick = {
+                        if (totalCost > 0) showConfirm = true
+                        else onApplyPurchase(draft, 0)
+                    },
+                    enabled = coins >= totalCost,
+                    modifier = Modifier.fillMaxWidth().height(50.dp).testTag("apply_custom_button"),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFACC15), contentColor = Color(0xFF0A0F1C))
+                ) {
+                    Text("APPLY", fontWeight = FontWeight.Black)
+                }
+            } else {
+                Button(
+                    onClick = onSelectActiveCar,
+                    modifier = Modifier.fillMaxWidth().height(50.dp).testTag("garage_select_car_button"),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFACC15), contentColor = Color(0xFF0A0F1C))
+                ) {
+                    Text(
+                        if (selectedVehicleId == car.id) "SELECTED" else "SELECT CAR",
+                        fontWeight = FontWeight.Black
+                    )
                 }
             }
         }
@@ -518,15 +628,15 @@ fun GarageScreen(
             onDismissRequest = { showConfirm = false },
             containerColor = AsphaltSurface,
             title = { Text("Apply Customizations?", color = PlatinumText) },
-            text = { Text("Confirm spending %,d virtual coins on your ${car.name}?".format(totalCost), color = SteelMuted) },
+            text = { Text("Spend %,d virtual coins on your ${car.name}?".format(totalCost), color = SteelMuted) },
             confirmButton = {
                 Button(
                     onClick = {
                         showConfirm = false
                         onApplyPurchase(draft, totalCost)
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = GoldAmber, contentColor = AsphaltDeep)
-                ) { Text("Confirm") }
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFACC15), contentColor = Color(0xFF0A0F1C))
+                ) { Text("Confirm", fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
                 TextButton(onClick = { showConfirm = false }) { Text("Cancel", color = PlatinumText) }
@@ -536,34 +646,22 @@ fun GarageScreen(
 }
 
 @Composable
-private fun UpgradeRow(label: String, level: Int, minLevel: Int, onChange: (Int) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column {
-            Text("$label Lv.$level/5", style = MaterialTheme.typography.titleMedium, color = PlatinumText)
-            LinearProgressIndicator(
-                progress = { level / 5f },
-                modifier = Modifier.width(120.dp).height(6.dp).clip(RoundedCornerShape(3.dp)),
-                color = TelemetryCyan,
-                trackColor = AsphaltBorder
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(
-                onClick = { if (level > minLevel) onChange(level - 1) },
-                enabled = level > minLevel,
-                modifier = Modifier.height(48.dp)
-            ) { Text("-") }
-            Button(
-                onClick = { if (level < 5) onChange(level + 1) },
-                enabled = level < 5,
-                modifier = Modifier.height(48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = GoldAmber, contentColor = AsphaltDeep)
-            ) { Text("+") }
-        }
+private fun CompactUpgrade(label: String, level: Int, minLevel: Int, modifier: Modifier, onChange: (Int) -> Unit) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("$label $level/5", style = MaterialTheme.typography.labelSmall, color = PlatinumText, fontWeight = FontWeight.Bold)
+        LinearProgressIndicator(
+            progress = { level / 5f },
+            modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+            color = TelemetryCyan,
+            trackColor = AsphaltBorder
+        )
+        Button(
+            onClick = { if (level < 5) onChange(level + 1) },
+            enabled = level < 5,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            shape = RoundedCornerShape(8.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = GoldAmber, contentColor = AsphaltDeep)
+        ) { Text("+900", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) }
     }
 }
 

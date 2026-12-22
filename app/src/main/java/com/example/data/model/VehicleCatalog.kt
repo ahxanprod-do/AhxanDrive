@@ -6,7 +6,8 @@ enum class BodyStyle {
     SUV_MODERN,
     HATCHBACK,
     SEDAN,
-    MPV
+    MPV,
+    COUPE_SPORT
 }
 
 enum class WheelStyle {
@@ -473,6 +474,100 @@ object VehicleCatalog {
                 ambientGlowHex = 0xFF38B6FF, cowlHeight = 0.86f, cabinWidth = 1.64f,
                 hasWoodAccent = true,
                 interiorNote = "Original stylized 3D cabin inspired by highway touring MPV (sweeping asymmetric dash & wood trim)."
+            )
+        ),
+        VehicleSpec(
+            id = "m5_gt_spec",
+            name = "Bavaria M-Spec",
+            segment = "Performance Sedan",
+            bodyStyle = BodyStyle.SEDAN,
+            price = 0,
+            starterOwned = true,
+            defaultPaintHex = "#101B2E",
+            length = 4.96f, width = 1.90f, height = 1.46f,
+            groundClearance = 0.19f, wheelRadius = 0.36f, hoodRatio = 0.33f, cabinRatio = 0.45f,
+            topSpeedKmh = 250f, accelForce = 17.5f, brakeForce = 24f, grip = 0.99f,
+            turnRate = 2.40f, suspensionStiff = 9.0f, gears = 6, enginePitchBase = 52f,
+            interior = InteriorSpec(
+                variantLabel = "M-Performance Inspired (2024)",
+                wheelStyle = WheelStyle.SPOKE_3_SPORT,
+                clusterStyle = ClusterStyle.DUAL_SCREEN_WIDE,
+                screenStyle = ScreenStyle.INTEGRATED_WIDE,
+                ventStyle = VentStyle.HORIZONTAL_SLATS,
+                dashPrimaryHex = 0xFF141820, dashTrimHex = 0xFF2563EB, seatHex = 0xFF1E222B,
+                ambientGlowHex = 0xFF38B6FF, cowlHeight = 0.74f, cabinWidth = 1.62f,
+                hasRedStitching = true,
+                interiorNote = "Original stylized 3D cabin inspired by German sports sedan (curved dual display, thick flat-bottom wheel, ambient strips)."
+            )
+        ),
+        VehicleSpec(
+            id = "c63_v8_spec",
+            name = "Stuttgart C-Spec",
+            segment = "Luxury Coupe",
+            bodyStyle = BodyStyle.COUPE_SPORT,
+            price = 28000,
+            defaultPaintHex = "#E2E8F0",
+            length = 4.75f, width = 1.88f, height = 1.40f,
+            groundClearance = 0.18f, wheelRadius = 0.35f, hoodRatio = 0.34f, cabinRatio = 0.43f,
+            topSpeedKmh = 248f, accelForce = 17.0f, brakeForce = 23.5f, grip = 0.98f,
+            turnRate = 2.44f, suspensionStiff = 9.1f, gears = 6, enginePitchBase = 48f,
+            interior = InteriorSpec(
+                variantLabel = "AMG-Line Inspired (2024)",
+                wheelStyle = WheelStyle.TWIN_SPOKE_MODERN,
+                clusterStyle = ClusterStyle.CIRCULAR_RUGGED,
+                screenStyle = ScreenStyle.PORTRAIT_VERTICAL,
+                ventStyle = VentStyle.CIRCULAR_TURBINE,
+                dashPrimaryHex = 0xFF14161D, dashTrimHex = 0xFFD93025, seatHex = 0xFF231F26,
+                ambientGlowHex = 0xFFE63228, cowlHeight = 0.72f, cabinWidth = 1.58f,
+                hasRedStitching = true,
+                interiorNote = "Original stylized 3D cabin inspired by luxury coupe (portrait center touchscreen, turbine air vents, sport steering)."
+            )
+        ),
+        VehicleSpec(
+            id = "rs7_aero_spec",
+            name = "Ingolstadt RS-Spec",
+            segment = "Grand Tourer",
+            bodyStyle = BodyStyle.COUPE_SPORT,
+            price = 32000,
+            defaultPaintHex = "#D93025",
+            length = 5.00f, width = 1.95f, height = 1.42f,
+            groundClearance = 0.18f, wheelRadius = 0.37f, hoodRatio = 0.33f, cabinRatio = 0.46f,
+            topSpeedKmh = 258f, accelForce = 18.2f, brakeForce = 24.5f, grip = 1.00f,
+            turnRate = 2.38f, suspensionStiff = 9.2f, gears = 6, enginePitchBase = 50f,
+            interior = InteriorSpec(
+                variantLabel = "Sportback Inspired (2024)",
+                wheelStyle = WheelStyle.SPOKE_3_SPORT,
+                clusterStyle = ClusterStyle.DUAL_SCREEN_WIDE,
+                screenStyle = ScreenStyle.INTEGRATED_WIDE,
+                ventStyle = VentStyle.HORIZONTAL_SLATS,
+                dashPrimaryHex = 0xFF10131A, dashTrimHex = 0xFF94A3B8, seatHex = 0xFF181C24,
+                ambientGlowHex = 0xFFF5B82E, cowlHeight = 0.72f, cabinWidth = 1.64f,
+                hasRedStitching = true,
+                interiorNote = "Original stylized 3D cabin inspired by widebody fastback GT (angular dual-deck digital cockpit & brushed aluminum)."
+            )
+        ),
+        VehicleSpec(
+            id = "gt911_spec",
+            name = "Zuffenhausen GT",
+            segment = "Track Supercar",
+            bodyStyle = BodyStyle.COUPE_SPORT,
+            price = 38000,
+            defaultPaintHex = "#F59E0B",
+            length = 4.52f, width = 1.88f, height = 1.30f,
+            groundClearance = 0.16f, wheelRadius = 0.36f, hoodRatio = 0.32f, cabinRatio = 0.43f,
+            roundHeadlights = true,
+            topSpeedKmh = 268f, accelForce = 19.4f, brakeForce = 25.5f, grip = 1.02f,
+            turnRate = 2.60f, suspensionStiff = 9.8f, gears = 6, enginePitchBase = 64f,
+            interior = InteriorSpec(
+                variantLabel = "Carrera GT Inspired (2024)",
+                wheelStyle = WheelStyle.SPOKE_3_SPORT,
+                clusterStyle = ClusterStyle.CIRCULAR_RUGGED,
+                screenStyle = ScreenStyle.INTEGRATED_WIDE,
+                ventStyle = VentStyle.HORIZONTAL_SLATS,
+                dashPrimaryHex = 0xFF12151C, dashTrimHex = 0xFFF5B82E, seatHex = 0xFF1C2029,
+                ambientGlowHex = 0xFFF5B82E, cowlHeight = 0.68f, cabinWidth = 1.54f,
+                hasRedStitching = true,
+                interiorNote = "Original stylized 3D cabin inspired by rear-engine coupe (low slung cowl, central tachometer pod, tight cockpit)."
             )
         )
     )

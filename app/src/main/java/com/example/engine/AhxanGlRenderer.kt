@@ -10,7 +10,6 @@ import com.example.data.model.ClusterStyle
 import com.example.data.model.GraphicsQuality
 import com.example.data.model.MissionSpec
 import com.example.data.model.PaintFinish
-import com.example.data.model.RoomPlayerState
 import com.example.data.model.ScreenStyle
 import com.example.data.model.VehicleCatalog
 import com.example.data.model.VehicleCustomization
@@ -30,20 +29,13 @@ enum class SceneMode {
     GAMEPLAY
 }
 
-data class ProjectedTag(
-    val id: String,
-    val name: String,
-    val screenX: Float, // normalized 0..1
-    val screenY: Float  // normalized 0..1
-)
-
 class AhxanGlRenderer : GLSurfaceView.Renderer {
     // Public state updated from Compose/ViewModel thread
     @Volatile var sceneMode: SceneMode = SceneMode.MENU_SHOWCASE
     @Volatile var weather: WeatherMode = WeatherMode.SUNNY
     @Volatile var cameraMode: CameraMode = CameraMode.CHASE
     @Volatile var graphicsQuality: GraphicsQuality = GraphicsQuality.HIGH
-    @Volatile var cameraDistance: Float = 7.2f
+    @Volatile var cameraDistance: Float = 6.8f
     @Volatile var invertCamera: Boolean = false
     @Volatile var garageYawDeg: Float = 38f
     @Volatile var garagePitchDeg: Float = 16f
@@ -52,10 +44,8 @@ class AhxanGlRenderer : GLSurfaceView.Renderer {
     @Volatile var customization: VehicleCustomization = VehicleCustomization()
     @Volatile var vehicleState: VehicleState = VehicleState()
     @Volatile var aiTraffic: List<AiTrafficCar> = emptyList()
-    @Volatile var remotePlayers: List<RoomPlayerState> = emptyList()
     @Volatile var activeMission: MissionSpec? = null
     @Volatile var currentCheckpointIdx: Int = 0
-    @Volatile var onProjectedTags: ((List<ProjectedTag>) -> Unit)? = null
 
     private var program = 0
     private var aPos = 0
@@ -88,6 +78,7 @@ class AhxanGlRenderer : GLSurfaceView.Renderer {
     private var checkpointRingMesh: GlMesh? = null
     private var parkingPadMesh: GlMesh? = null
     private var headlightConeMesh: GlMesh? = null
+    private var shadowDiscMesh: GlMesh? = null
 
     // Cached vehicle-dependent meshes (rebuilt when vehicle or paint/rim/trim changes)
     private var cachedCarKey = ""
@@ -98,7 +89,6 @@ class AhxanGlRenderer : GLSurfaceView.Renderer {
     private var leftArmMesh: GlMesh? = null
     private var rightArmMesh: GlMesh? = null
     private var gearLeverMesh: GlMesh? = null
-    private var remoteBodyCache = HashMap<String, GlMesh>()
     private var aiMeshes = Array<GlMesh?>(4) { null }
 
     // Smooth camera chase lag
@@ -132,6 +122,9 @@ class AhxanGlRenderer : GLSurfaceView.Renderer {
         checkpointRingMesh = buildCheckpointBeaconMesh()
         parkingPadMesh = buildParkingPadMesh()
         headlightConeMesh = buildHeadlightConeMesh()
+        shadowDiscMesh = MeshBuilder().apply {
+            addDiscY(0f, 0.03f, 0f, 2.35f, 20, 0xFF04060A.toInt(), 0.44f)
+        }.build()
         for (s in 0..3) aiMeshes[s] = buildAiCarMesh(s)
         cachedCarKey = ""
         lastFrameNs = System.nanoTime()
@@ -159,38 +152,38 @@ class AhxanGlRenderer : GLSurfaceView.Renderer {
 
         val wMode = if (sceneMode == SceneMode.GARAGE_SHOWROOM) WeatherMode.NIGHT else weather
         val bgColor = when {
-            sceneMode == SceneMode.GARAGE_SHOWROOM -> floatArrayOf(0.04f, 0.055f, 0.095f)
-            wMode == WeatherMode.SUNNY -> floatArrayOf(0.46f, 0.70f, 0.94f)
-            wMode == WeatherMode.RAINY -> floatArrayOf(0.28f, 0.34f, 0.42f)
+            sceneMode == SceneMode.GARAGE_SHOWROOM -> floatArrayOf(0.05f, 0.07f, 0.13f)
+            wMode == WeatherMode.SUNNY -> floatArrayOf(0.84f, 0.66f, 0.56f) // Golden-hour sunlit horizon matching reference!
+            wMode == WeatherMode.RAINY -> floatArrayOf(0.28f, 0.34f, 0.44f)
             wMode == WeatherMode.NIGHT -> floatArrayOf(0.04f, 0.06f, 0.14f)
-            else -> floatArrayOf(0.68f, 0.73f, 0.78f) // Foggy
+            else -> floatArrayOf(0.70f, 0.74f, 0.79f) // Foggy
         }
         val fogDensity = when {
-            sceneMode == SceneMode.GARAGE_SHOWROOM -> 0.018f
-            wMode == WeatherMode.SUNNY -> 0.0042f * graphicsQuality.fogScale
-            wMode == WeatherMode.RAINY -> 0.0115f * graphicsQuality.fogScale
-            wMode == WeatherMode.NIGHT -> 0.0092f * graphicsQuality.fogScale
-            else -> 0.022f * graphicsQuality.fogScale
+            sceneMode == SceneMode.GARAGE_SHOWROOM -> 0.015f
+            wMode == WeatherMode.SUNNY -> 0.0038f * graphicsQuality.fogScale
+            wMode == WeatherMode.RAINY -> 0.0110f * graphicsQuality.fogScale
+            wMode == WeatherMode.NIGHT -> 0.0085f * graphicsQuality.fogScale
+            else -> 0.020f * graphicsQuality.fogScale
         }
         val lightDir = when (wMode) {
-            WeatherMode.SUNNY -> floatArrayOf(0.45f, 0.78f, 0.42f)
+            WeatherMode.SUNNY -> floatArrayOf(0.65f, 0.48f, -0.58f) // Low warm golden sun
             WeatherMode.RAINY -> floatArrayOf(0.2f, 0.85f, 0.1f)
             WeatherMode.NIGHT -> floatArrayOf(0.3f, 0.7f, -0.4f)
             WeatherMode.FOGGY -> floatArrayOf(0.3f, 0.65f, 0.5f)
         }
         val lightColor = when {
-            sceneMode == SceneMode.GARAGE_SHOWROOM -> floatArrayOf(1.0f, 0.96f, 0.90f)
-            wMode == WeatherMode.SUNNY -> floatArrayOf(1.0f, 0.96f, 0.88f)
-            wMode == WeatherMode.RAINY -> floatArrayOf(0.62f, 0.68f, 0.78f)
-            wMode == WeatherMode.NIGHT -> floatArrayOf(0.38f, 0.46f, 0.72f)
-            else -> floatArrayOf(0.76f, 0.79f, 0.82f)
+            sceneMode == SceneMode.GARAGE_SHOWROOM -> floatArrayOf(1.0f, 0.94f, 0.86f)
+            wMode == WeatherMode.SUNNY -> floatArrayOf(1.0f, 0.86f, 0.68f)
+            wMode == WeatherMode.RAINY -> floatArrayOf(0.64f, 0.72f, 0.84f)
+            wMode == WeatherMode.NIGHT -> floatArrayOf(0.42f, 0.52f, 0.80f)
+            else -> floatArrayOf(0.78f, 0.80f, 0.83f)
         }
         val ambient = when {
-            sceneMode == SceneMode.GARAGE_SHOWROOM -> 0.48f
-            wMode == WeatherMode.SUNNY -> 0.46f
-            wMode == WeatherMode.RAINY -> 0.36f
-            wMode == WeatherMode.NIGHT -> 0.28f
-            else -> 0.55f
+            sceneMode == SceneMode.GARAGE_SHOWROOM -> 0.50f
+            wMode == WeatherMode.SUNNY -> 0.48f
+            wMode == WeatherMode.RAINY -> 0.38f
+            wMode == WeatherMode.NIGHT -> 0.30f
+            else -> 0.56f
         }
 
         GLES20.glClearColor(bgColor[0], bgColor[1], bgColor[2], 1f)
@@ -306,30 +299,6 @@ class AhxanGlRenderer : GLSurfaceView.Renderer {
 
             drawGameplayWorldAndActors(spec, custom, vs, wMode, drawOwnExterior = true)
         }
-
-        // Project remote multiplayer player name tags to 2D screen coordinates
-        val cb = onProjectedTags
-        if (cb != null && remotePlayers.isNotEmpty()) {
-            val tags = ArrayList<ProjectedTag>(remotePlayers.size)
-            val vIn = floatArrayOf(0f, 0f, 0f, 1f)
-            val vOut = FloatArray(4)
-            for (rp in remotePlayers) {
-                vIn[0] = rp.x.toFloat()
-                vIn[1] = 2.65f
-                vIn[2] = rp.z.toFloat()
-                Matrix.multiplyMV(vOut, 0, vpMatrix, 0, vIn, 0)
-                if (vOut[3] > 0.2f) {
-                    val nx = (vOut[0] / vOut[3]) * 0.5f + 0.5f
-                    val ny = 0.5f - (vOut[1] / vOut[3]) * 0.5f
-                    if (nx in -0.1f..1.1f && ny in -0.1f..1.1f) {
-                        tags.add(ProjectedTag(rp.playerId, rp.displayName, nx, ny))
-                    }
-                }
-            }
-            cb(tags)
-        } else if (cb != null && remotePlayers.isEmpty()) {
-            cb(emptyList())
-        }
     }
 
     private fun drawGameplayWorldAndActors(
@@ -369,29 +338,15 @@ class AhxanGlRenderer : GLSurfaceView.Renderer {
             }
         }
 
-        // AI Traffic cars
+        // AI Traffic cars with grounded shadows
         val trafficSnapshot = aiTraffic
         for (ai in trafficSnapshot) {
             val mesh = aiMeshes[ai.style.coerceIn(0, 3)] ?: continue
             Matrix.setIdentityM(modelMatrix, 0)
             Matrix.translateM(modelMatrix, 0, ai.x, 0f, ai.z)
             Matrix.rotateM(modelMatrix, 0, ai.headingDeg, 0f, 1f, 0f)
-            drawMesh(mesh, modelMatrix, 0.35f, if (wMode == WeatherMode.NIGHT) 0.1f else 0f)
-        }
-
-        // Remote Multiplayer Players
-        val remoteSnap = remotePlayers
-        for (rp in remoteSnap) {
-            val rSpec = VehicleCatalog.byId(rp.vehicleId)
-            val key = "${rSpec.id}_${rp.paintHex}"
-            val rMesh = remoteBodyCache.getOrPut(key) {
-                buildVehicleBodyMesh(rSpec, parseHexColor(rp.paintHex, 0xFF38B6FF.toInt()), 0, false)
-            }
-            Matrix.setIdentityM(modelMatrix, 0)
-            Matrix.translateM(modelMatrix, 0, rp.x.toFloat(), rp.y.toFloat(), rp.z.toFloat())
-            Matrix.rotateM(modelMatrix, 0, rp.heading.toFloat(), 0f, 1f, 0f)
-            drawMesh(rMesh, modelMatrix, 0.55f, if (rp.lightsOn) 0.15f else 0f)
-            drawWheels(rSpec, rp.steer.toFloat(), (animTime * rp.speed.toFloat() * 14f) % 360f, modelMatrix)
+            drawMesh(shadowDiscMesh, modelMatrix, 0f, 0f)
+            drawMesh(mesh, modelMatrix, 0.45f, if (wMode == WeatherMode.NIGHT) 0.12f else 0f)
         }
 
         // Own vehicle exterior (Chase camera)
@@ -412,6 +367,13 @@ class AhxanGlRenderer : GLSurfaceView.Renderer {
         lightsOn: Boolean,
         specPower: Float = 0.65f
     ) {
+        // Grounded soft contact shadow under vehicle
+        val shadowBase = FloatArray(16)
+        Matrix.setIdentityM(shadowBase, 0)
+        Matrix.translateM(shadowBase, 0, vs.x, vs.y + 0.02f, vs.z)
+        Matrix.rotateM(shadowBase, 0, vs.headingDeg, 0f, 1f, 0f)
+        drawMesh(shadowDiscMesh, shadowBase, 0f, 0f)
+
         val base = FloatArray(16)
         Matrix.setIdentityM(base, 0)
         Matrix.translateM(base, 0, vs.x, vs.y + vs.bounceY, vs.z)
@@ -510,7 +472,7 @@ class AhxanGlRenderer : GLSurfaceView.Renderer {
         System.arraycopy(carM, 0, wheelM, 0, 16)
         Matrix.translateM(wheelM, 0, seatX, wheelY, wheelZ)
         Matrix.rotateM(wheelM, 0, -24f, 1f, 0f, 0f) // ergonomic tilt toward driver
-        Matrix.rotateM(wheelM, 0, vs.steerAngle * 115f, 0f, 0f, 1f)
+        Matrix.rotateM(wheelM, 0, vs.steerAngle * 180f, 0f, 0f, 1f) // full 360° lock-to-lock visual sweep!
         drawMesh(steeringWheelMesh, wheelM, 0.35f, 0f)
 
         // Animated Driver Hands & Forearms gripping steering wheel rim!
@@ -672,14 +634,22 @@ class AhxanGlRenderer : GLSurfaceView.Renderer {
         mb.addBox(0f, gc + 0.26f, fz + 0.02f, 0.52f, 0.12f, 0.03f, 0xFFF4F6FA.toInt())
         mb.addBox(0f, gc + 0.38f, rz - 0.02f, 0.52f, 0.12f, 0.03f, 0xFFF4F6FA.toInt())
 
-        // Side mirrors (ORVMs)
+        // Side mirrors (ORVMs) & sport aerodynamic trim
         if (detailed) {
             val my = gc + lowerH + 0.12f
             val mz = cabinZ + cabinLen * 0.36f
             mb.addBox(w * 0.55f, my, mz, 0.20f, 0.14f, 0.12f, paint)
             mb.addBox(-w * 0.55f, my, mz, 0.20f, 0.14f, 0.12f, paint)
-            // Skid plate accent
-            mb.addBox(0f, gc + 0.08f, fz, w * 0.52f, 0.10f, 0.04f, chrome)
+            // Skid plate / front splitter accent
+            mb.addBox(0f, gc + 0.08f, fz, w * 0.62f, 0.10f, 0.08f, if (spec.bodyStyle == BodyStyle.COUPE_SPORT) darkCladding else chrome)
+            // Sport rear spoiler & quad exhaust tips for performance cars
+            if (spec.bodyStyle == BodyStyle.COUPE_SPORT || spec.id == "m5_gt_spec") {
+                mb.addBox(0f, gc + lowerH + 0.20f, -len * 0.45f, w * 0.84f, 0.05f, 0.18f, darkCladding)
+                mb.addBox(-w * 0.32f, gc + lowerH + 0.11f, -len * 0.45f, 0.06f, 0.16f, 0.10f, darkCladding)
+                mb.addBox(w * 0.32f, gc + lowerH + 0.11f, -len * 0.45f, 0.06f, 0.16f, 0.10f, darkCladding)
+                mb.addBox(-w * 0.34f, gc + 0.12f, rz - 0.02f, 0.16f, 0.08f, 0.06f, chrome)
+                mb.addBox(w * 0.34f, gc + 0.12f, rz - 0.02f, 0.16f, 0.08f, 0.06f, chrome)
+            }
         }
 
         return mb.build()
@@ -991,6 +961,50 @@ class AhxanGlRenderer : GLSurfaceView.Renderer {
             mb.addBox(l.x + dir * 1.65f, 6.42f, l.z, 0.55f, 0.16f, 0.28f, 0xFFFFE082.toInt())
         }
 
+        // Elevated Flyover Bridge along West Avenue (X = -65)
+        val fox = WorldData.FLYOVER_X
+        mb.addBox(fox, 5.2f, 0f, 11.5f, 0.75f, 88f, 0xFF64748B.toInt())
+        mb.addBox(fox - 5.6f, 6.0f, 0f, 0.35f, 1.0f, 88f, 0xFFCBD5E1.toInt())
+        mb.addBox(fox + 5.6f, 6.0f, 0f, 0.35f, 1.0f, 88f, 0xFFCBD5E1.toInt())
+        for (pz in listOf(-36f, -12f, 12f, 36f)) {
+            mb.addBox(fox - 4.2f, 2.5f, pz, 1.2f, 5.0f, 1.2f, 0xFF94A3B8.toInt())
+            mb.addBox(fox + 4.2f, 2.5f, pz, 1.2f, 5.0f, 1.2f, 0xFF94A3B8.toInt())
+        }
+
+        // Overhead Green Indian Highway Gantry Road Sign across North-South boulevard
+        mb.addBox(-rw - 1.2f, 4.4f, 18f, 0.5f, 8.8f, 0.5f, 0xFF475569.toInt())
+        mb.addBox(rw + 1.2f, 4.4f, 18f, 0.5f, 8.8f, 0.5f, 0xFF475569.toInt())
+        mb.addBox(0f, 8.2f, 18f, rw * 2f + 3f, 0.45f, 0.45f, 0xFF64748B.toInt())
+        mb.addBox(0f, 8.2f, 18.25f, 12f, 2.2f, 0.25f, 0xFF15803D.toInt())
+        mb.addBox(0f, 8.2f, 18.42f, 11.4f, 1.75f, 0.08f, 0xFFF8FAFC.toInt(), 0.22f)
+
+        // Roadside Indian Market Shop Awnings & Traffic Signals
+        val awningPalette = listOf(0xFFE63228.toInt(), 0xFFF59E0B.toInt(), 0xFF0284C7.toInt(), 0xFF16A34A.toInt())
+        var idxShop = 0
+        for (b in WorldData.buildings) {
+            if (b.z == WorldData.ARCH_Z && kotlin.math.abs(b.x) < 15f) continue
+            if (b.height <= 24f && idxShop % 2 == 0) {
+                mb.addBox(b.x, 3.3f, b.z + b.halfD + 0.9f, b.halfW * 1.4f, 0.28f, 1.9f, awningPalette[idxShop % awningPalette.size])
+            }
+            idxShop++
+        }
+        // Traffic signal poles at central intersection (0, 0)
+        for ((sx, sz) in listOf(Pair(rw + 1.1f, rw + 1.1f), Pair(-rw - 1.1f, -rw - 1.1f))) {
+            mb.addCylinderY(sx, 0f, sz, 0.14f, 5.2f, 6, 0xFF1E293B.toInt())
+            mb.addBox(sx, 4.9f, sz, 0.55f, 1.35f, 0.45f, 0xFF0F172A.toInt())
+            mb.addBox(sx, 5.32f, sz + 0.24f, 0.28f, 0.28f, 0.08f, 0xFFEF4444.toInt())
+            mb.addBox(sx, 4.9f, sz + 0.24f, 0.28f, 0.28f, 0.08f, 0xFFF59E0B.toInt())
+            mb.addBox(sx, 4.48f, sz + 0.24f, 0.28f, 0.28f, 0.08f, 0xFF22C55E.toInt())
+        }
+
+        // Far horizon metropolitan skyscraper skyline silhouettes matching reference banner
+        val skylineX = listOf(-105f, -72f, -40f, -15f, 18f, 46f, 78f, 108f)
+        for ((i, sx) in skylineX.withIndex()) {
+            val sh = 42f + (i % 3) * 18f
+            mb.addBox(sx, sh * 0.5f, -half + 6f, 18f, sh, 12f, if (i % 2 == 0) 0xFF334155.toInt() else 0xFF475569.toInt())
+            mb.addBox(sx, sh * 0.65f, -half + 12.2f, 13f, sh * 0.48f, 0.3f, 0xFFFDE68A.toInt(), 0.42f)
+        }
+
         // City perimeter barrier walls
         mb.addBox(0f, 1.2f, -half, half * 2f, 2.4f, 2f, 0xFF334155.toInt())
         mb.addBox(0f, 1.2f, half, half * 2f, 2.4f, 2f, 0xFF334155.toInt())
@@ -1031,11 +1045,18 @@ class AhxanGlRenderer : GLSurfaceView.Renderer {
 
     private fun buildParkingPadMesh(): GlMesh {
         val mb = MeshBuilder()
-        mb.addQuad(-2.1f, 0.04f, -3.3f, 2.1f, 0.04f, -3.3f, 2.1f, 0.04f, 3.3f, -2.1f, 0.04f, 3.3f, 0f, 1f, 0f, 0xFFF5B82E.toInt(), 0.26f)
+        mb.addQuad(-2.1f, 0.04f, -3.3f, 2.1f, 0.04f, -3.3f, 2.1f, 0.04f, 3.3f, -2.1f, 0.04f, 3.3f, 0f, 1f, 0f, 0xFFF5B82E.toInt(), 0.30f)
         mb.addBox(-2.0f, 0.07f, 0f, 0.22f, 0.06f, 6.6f, 0xFFF5B82E.toInt())
         mb.addBox(2.0f, 0.07f, 0f, 0.22f, 0.06f, 6.6f, 0xFFF5B82E.toInt())
         mb.addBox(0f, 0.07f, -3.2f, 4.2f, 0.06f, 0.22f, 0xFFF5B82E.toInt())
         mb.addBox(0f, 0.07f, 3.2f, 4.2f, 0.06f, 0.22f, 0xFFF5B82E.toInt())
+        // Orange-white parking traffic cones at the 4 corners (matching reference Panel #18!)
+        for ((cx, cz) in listOf(Pair(-2.35f, -3.45f), Pair(2.35f, -3.45f), Pair(-2.35f, 3.45f), Pair(2.35f, 3.45f))) {
+            mb.addBox(cx, 0.06f, cz, 0.44f, 0.12f, 0.44f, 0xFF1F2937.toInt())
+            mb.addBox(cx, 0.32f, cz, 0.28f, 0.42f, 0.28f, 0xFFF97316.toInt())
+            mb.addBox(cx, 0.42f, cz, 0.24f, 0.10f, 0.24f, 0xFFF8FAFC.toInt())
+            mb.addBox(cx, 0.62f, cz, 0.15f, 0.20f, 0.15f, 0xFFF97316.toInt())
+        }
         return mb.build()
     }
 
